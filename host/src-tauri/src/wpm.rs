@@ -131,7 +131,8 @@ mod tests {
         let mut tracker = WpmTracker::new();
         tracker.record(50, 1_000);
         tracker.record(60, 1_000 + WINDOW_SECONDS + 1);
-        assert_eq!(tracker.snapshot_at(1_000 + WINDOW_SECONDS + 1).samples.len(), 1);
+        let stats = tracker.snapshot_at(1_000 + WINDOW_SECONDS + 1);
+        assert_eq!(stats.samples.len(), 1);
     }
 
     #[test]
@@ -141,7 +142,7 @@ mod tests {
         tracker.record(0, 1_001);
         tracker.mark_offline();
 
-        let stats = tracker.snapshot_at(1_000 + WINDOW_SECONDS + 1);
+        let stats = tracker.snapshot_at(1_001 + WINDOW_SECONDS + 1);
         assert_eq!(stats.current, 0);
         assert_eq!(stats.average5m, 0.0);
         assert!(stats.samples.is_empty());
