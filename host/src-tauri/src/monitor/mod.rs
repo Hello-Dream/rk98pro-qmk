@@ -119,7 +119,7 @@ impl MonitorState {
     pub fn wpm_snapshot(&self) -> Result<WpmStats, String> {
         self.wpm
             .lock()
-            .map(|wpm| wpm.snapshot())
+            .map(|wpm| wpm.snapshot_at(now_epoch()))
             .map_err(|_| "读取 WPM 统计失败".to_string())
     }
 

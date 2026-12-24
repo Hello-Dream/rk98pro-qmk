@@ -202,6 +202,19 @@ static void test_low_bat_level_zero_keeps_last_warn(void) {
     CHECK(state.last_warn_ms == 1234);
 }
 
+static void test_low_bat_level_zero_disables_warning_and_cap(void) {
+    power_policy_low_bat_state_t state;
+    power_policy_low_bat_reset(&state);
+
+    for (uint32_t now = 0; now < 1000; now += 100) {
+        uint8_t actions = power_policy_low_bat_update(&state, 2, false, 0, now, false);
+        CHECK(actions == POWER_POLICY_LOW_BAT_ACTION_CLEAR_CAP);
+        CHECK(!(actions & POWER_POLICY_LOW_BAT_ACTION_WARN));
+        CHECK(!(actions & POWER_POLICY_LOW_BAT_ACTION_APPLY_CAP));
+        CHECK(!state.active);
+    }
+}
+
 static void test_low_bat_disable_and_reset(void) {
     power_policy_low_bat_state_t state;
     power_policy_low_bat_reset(&state);
@@ -261,6 +274,7 @@ int main(void) {
     test_low_bat_hysteresis();
     test_low_bat_charging_and_unknown();
     test_low_bat_level_zero_keeps_last_warn();
+    test_low_bat_level_zero_disables_warning_and_cap();
     test_low_bat_disable_and_reset();
     test_low_bat_time_wrap();
     test_charge_toast();

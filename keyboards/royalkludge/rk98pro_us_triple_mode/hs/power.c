@@ -18,15 +18,19 @@ static void hs_low_bat_clear_cap(void);
 static hs_power_stage_t hs_power_stage = HS_POWER_ACTIVE;
 static uint32_t hs_last_activity = 0;
 static HSV hs_saved_rgb_hsv;
-static HSV hs_saved_side_hsv;
 static bool hs_saved_rgb_enabled = false;
+#ifdef RGBLIGHT_ENABLE
+static HSV hs_saved_side_hsv;
 static bool hs_saved_side_enabled = false;
+#endif
 static bool hs_saved_valid = false;
 static power_policy_low_bat_state_t hs_low_bat_state;
 static bool hs_low_bat_capped = false;
 static uint8_t hs_low_bat_saved_val = 0;
+#ifdef RGBLIGHT_ENABLE
 static bool hs_low_bat_side_capped = false;
 static uint8_t hs_low_bat_saved_side_val = 0;
+#endif
 static uint8_t hs_last_devs = 0xFF;
 static bool hs_power_devs_initialized = false;
 static bool hs_last_charging = false;
@@ -60,8 +64,10 @@ void hs_power_init(void) {
     power_policy_low_bat_reset(&hs_low_bat_state);
     hs_low_bat_capped  = false;
     hs_low_bat_saved_val = 0;
+#ifdef RGBLIGHT_ENABLE
     hs_low_bat_side_capped = false;
     hs_low_bat_saved_side_val = 0;
+#endif
     hs_status_reset();
     hs_indicator_rgb_acquired_clear();
 
@@ -78,8 +84,10 @@ static bool hs_power_should_save(void) {
 static void hs_power_save_snapshot(void) {
     hs_saved_rgb_enabled = rgb_matrix_is_enabled();
     hs_saved_rgb_hsv     = rgb_matrix_get_hsv();
+#ifdef RGBLIGHT_ENABLE
     hs_saved_side_enabled = rgblight_is_enabled();
     hs_saved_side_hsv     = rgblight_get_hsv();
+#endif
     hs_saved_valid        = true;
 }
 
@@ -95,10 +103,12 @@ static void hs_power_restore(void) {
         rgb_matrix_sethsv_noeeprom(hs_saved_rgb_hsv.h, hs_saved_rgb_hsv.s, hs_saved_rgb_hsv.v);
         hs_indicator_rgb_acquired_clear();
     }
+#ifdef RGBLIGHT_ENABLE
     if (hs_saved_side_enabled && mm_get_rgb_enable() && hs_settings.side_light_mode != 10) {
         rgblight_enable_noeeprom();
         rgblight_sethsv_noeeprom(hs_saved_side_hsv.h, hs_saved_side_hsv.s, hs_saved_side_hsv.v);
     }
+#endif
 
     hs_saved_valid = false;
     if (hs_low_bat_state.active) hs_low_bat_apply_cap();
@@ -119,6 +129,7 @@ static void hs_power_enter_dim(void) {
         }
         rgb_matrix_sethsv_noeeprom(hsv.h, hsv.s, hsv.v);
     }
+#ifdef RGBLIGHT_ENABLE
     if (hs_saved_side_enabled) {
         HSV hsv = hs_saved_side_hsv;
         if (hsv.v > 0) {
@@ -127,6 +138,7 @@ static void hs_power_enter_dim(void) {
         }
         rgblight_sethsv_noeeprom(hsv.h, hsv.s, hsv.v);
     }
+#endif
 
     hs_led_power_update();
 }
@@ -141,7 +153,9 @@ static void hs_power_enter_off(void) {
     hs_indicator_power_off_set(true);
 
     if (hs_saved_rgb_enabled) rgb_matrix_disable_noeeprom();
+#ifdef RGBLIGHT_ENABLE
     if (hs_saved_side_enabled) rgblight_disable_noeeprom();
+#endif
 
     hs_led_power_update();
 }
@@ -162,6 +176,7 @@ static void hs_low_bat_apply_cap(void) {
         }
     }
 
+#ifdef RGBLIGHT_ENABLE
     if (rgblight_is_enabled()) {
         HSV hsv = rgblight_get_hsv();
         if (hsv.v > cap) {
@@ -172,6 +187,7 @@ static void hs_low_bat_apply_cap(void) {
             rgblight_sethsv_noeeprom(hsv.h, hsv.s, cap);
         }
     }
+#endif
 }
 
 static void hs_low_bat_clear_cap(void) {
@@ -191,6 +207,7 @@ static void hs_low_bat_clear_cap(void) {
         hs_low_bat_capped = false;
     }
 
+#ifdef RGBLIGHT_ENABLE
     if (hs_low_bat_side_capped) {
         if (hs_power_stage == HS_POWER_ACTIVE) {
             HSV hsv = rgblight_get_hsv();
@@ -203,6 +220,7 @@ static void hs_low_bat_clear_cap(void) {
         }
         hs_low_bat_side_capped = false;
     }
+#endif
 }
 
 void hs_power_low_bat_refresh_cap(void) {
@@ -222,6 +240,7 @@ void hs_power_low_bat_refresh_cap(void) {
         }
     }
 
+#ifdef RGBLIGHT_ENABLE
     if (hs_low_bat_side_capped) {
         uint8_t target = hs_low_bat_saved_side_val < cap ? hs_low_bat_saved_side_val : cap;
         if (hs_power_stage == HS_POWER_ACTIVE) {
@@ -233,6 +252,7 @@ void hs_power_low_bat_refresh_cap(void) {
             hs_saved_side_hsv.v = target;
         }
     }
+#endif
 }
 
 void hs_power_activity(void) {
@@ -257,7 +277,8 @@ void hs_power_task(void) {
     // 切换设备时用侧灯短暂提示通道颜色（通道键自身仍有原有闪烁提示）
     uint8_t devs = wireless_get_current_devs();
     if (!hs_power_devs_initialized) {
-        // 启动时无线模式可能在 post_init 之后才确定；首轮不比较，避免把首次模式切换当成用户切换
+        // 启动时无线模式可能在 post_init 之后才确定；首轮记录基线，避免把首次模式切换当成用户切换
+        hs_last_devs              = devs;
         hs_power_devs_initialized = true;
     } else if (devs != hs_last_devs) {
         hs_last_devs = devs;

@@ -82,6 +82,26 @@ static void test_full_latch_requires_stable_signal(void) {
     CHECK(!battery_full_latched(&full));
 }
 
+static void test_full_relatch_requires_stability(void) {
+    battery_full_t full;
+    battery_full_reset(&full);
+
+    battery_full_update(&full, true, true, 100, 1000, 98, 95, 3000);
+    battery_full_update(&full, true, true, 100, 4000, 98, 95, 3000);
+    CHECK(battery_full_latched(&full));
+
+    // 低于迟滞阈值后解除锁存，再次充满必须重新满足稳定窗口
+    battery_full_update(&full, true, true, 94, 4300, 98, 95, 3000);
+    CHECK(!battery_full_latched(&full));
+
+    battery_full_update(&full, true, true, 100, 5000, 98, 95, 3000);
+    CHECK(!battery_full_latched(&full));
+    battery_full_update(&full, true, true, 100, 7999, 98, 95, 3000);
+    CHECK(!battery_full_latched(&full));
+    battery_full_update(&full, true, true, 100, 8000, 98, 95, 3000);
+    CHECK(battery_full_latched(&full));
+}
+
 static void test_full_requires_minimum_percent(void) {
     battery_full_t full;
     battery_full_reset(&full);
@@ -112,6 +132,7 @@ int main(void) {
     test_unknown_value_resets_filter();
     test_low_battery_confirmation();
     test_full_latch_requires_stable_signal();
+    test_full_relatch_requires_stability();
     test_full_requires_minimum_percent();
     test_unplug_clears_latch();
 

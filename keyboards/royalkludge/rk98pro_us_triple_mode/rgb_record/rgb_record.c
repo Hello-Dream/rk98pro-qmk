@@ -28,6 +28,7 @@ rgbrec_effects_t p_rgbrec_effects = NULL;
 
 static uint16_t rgbrec_hs_lists[] = RGB_RECORD_HS_LISTS;
 static uint8_t  rgbrec_buffer[MATRIX_ROWS * MATRIX_COLS * 2];
+static const uint8_t rgbrec_zero[sizeof(rgbrec_buffer)] = {0};
 /* LED 索引 → 打包后的矩阵位置 (row << 8) | col；0xFFFF 表示没有对应位置。 */
 static uint16_t rgbrec_led_map[RGB_MATRIX_LED_COUNT];
 static bool     rgbrec_led_map_ready = false;
@@ -181,8 +182,7 @@ void rgbrec_clear_channel(uint8_t channel) {
         return;
     }
 
-    uint8_t zero[sizeof(rgbrec_buffer)] = {0};
-    hs_store_rgb_write((uint16_t)(channel * sizeof(rgbrec_buffer)), sizeof(zero), zero);
+    hs_store_rgb_write((uint16_t)(channel * sizeof(rgbrec_buffer)), sizeof(rgbrec_zero), rgbrec_zero);
     hs_store_rgb_commit();
 
     if (rgbrec_info.channel == channel) {
@@ -196,9 +196,7 @@ void rgbrec_copy_channel(uint8_t from, uint8_t to) {
         return;
     }
 
-    uint8_t buf[sizeof(rgbrec_buffer)];
-    hs_store_rgb_read((uint16_t)(from * sizeof(rgbrec_buffer)), sizeof(buf), buf);
-    hs_store_rgb_write((uint16_t)(to * sizeof(rgbrec_buffer)), sizeof(buf), buf);
+    hs_store_rgb_copy((uint16_t)(to * sizeof(rgbrec_buffer)), (uint16_t)(from * sizeof(rgbrec_buffer)), sizeof(rgbrec_buffer));
     hs_store_rgb_commit();
 
     if (rgbrec_info.channel == to) {
@@ -253,6 +251,8 @@ void rgbrec_play(uint8_t led_min, uint8_t led_max) {
     for (uint8_t i = led_min; i < led_max; i++) {
         uint16_t position = rgbrec_led_map[i];
         if (position == 0xFFFF) {
+            // 侧灯等无矩阵映射的灯不参与按键录制预览，清黑避免残留上一次状态颜色
+            rgb_matrix_set_color(i, 0, 0, 0);
             continue;
         }
 
@@ -295,7 +295,7 @@ bool rgbrec_is_started(void) {
 
 static inline void cycle_rgb_next_color(uint8_t row, uint8_t col) {
 
-    if (p_rgbrec_effects == NULL) {
+    if (p_rgbrec_effects == NULL || row >= MATRIX_ROWS || col >= MATRIX_COLS) {
 
         return;
     }
@@ -315,8 +315,13 @@ static inline void cycle_rgb_next_color(uint8_t row, uint8_t col) {
 bool rgbrec_register_record(uint16_t keycode, keyrecord_t *record) {
     (void)keycode;
 
-    if (rgbrec_info.state == RGBREC_STATE_ON) {
-        cycle_rgb_next_color(record->event.key.row, record->event.key.col);
+    if (rgbrec_info.state == RGBREC_STATE_ON && record != NULL) {
+        uint8_t row = record->event.key.row;
+        uint8_t col = record->event.key.col;
+        if (row >= MATRIX_ROWS || col >= MATRIX_COLS) {
+            return false;
+        }
+        cycle_rgb_next_color(row, col);
 
         return true;
     }
@@ -340,13 +345,15 @@ uint8_t find_index(void) {
         }
     }
 
-    return 0;
+    return LASET_MOD_NO;
 }
 
 void record_rgbmatrix_increase(uint8_t *last_mode) {
-    uint8_t index;
+    uint8_t index = find_index();
 
-    index = find_index();
+    if (index == LASET_MOD_NO) {
+        index = 0;
+    }
     if (rgbrec_info.state != RGBREC_STATE_ON) {
         index = (index + 1) % (sizeof(rgbmatrix_buff) / sizeof(rgbmatrix_buff[0]));
     }
@@ -362,7 +369,12 @@ void record_rgbmatrix_increase(uint8_t *last_mode) {
 }
 
 uint8_t record_color_read_data(void) {
-    uint8_t hs_c = hs_store_hsv_get(find_index());
+    uint8_t slot = find_index();
+    if (slot == LASET_MOD_NO) {
+        return 0;
+    }
+
+    uint8_t hs_c = hs_store_hsv_get(slot);
 
     if (hs_c >= RGB_HSV_MAX) {
         return 0;
@@ -383,24 +395,41 @@ uint8_t hs_record_color_read_data(void) {
 
 
 uint8_t record_color_hsv(bool status) {
-    uint8_t temp = RGB_HSV_MAX;
-    uint8_t rgb_hsv_index = record_color_read_data();
+    (void)status;
 
+    uint8_t temp = RGB_HSV_MAX;
     for (uint8_t i = 0; i < (sizeof(sixth_gear_buff) / sizeof(sixth_gear_buff[0])); i++) {
         if (rgb_matrix_get_mode() == sixth_gear_buff[i]) {
             temp = RGB_HSV_MAX - 1;
             break;
-        } 
+        }
     }
 
-    if (rgb_hsv_index != temp)
-        rgb_hsv_index = (rgb_hsv_index + 1) % temp;
-    else
-        return 0xFF;
-  
-    rgb_matrix_sethsv(rgb_hsvs[rgb_hsv_index][0], rgb_hsvs[rgb_hsv_index][1], rgb_matrix_get_val());
+    uint8_t slot = find_index();
+    if (slot == LASET_MOD_NO) {
+        // 不在常用灯效表内的灯效不写共享 HSV 槽位，按当前 HSV 推导下一档
+        HSV     current       = rgb_matrix_get_hsv();
+        uint8_t current_index = temp;
+        for (uint8_t i = 0; i < temp; i++) {
+            if (current.h == rgb_hsvs[i][0] && current.s == rgb_hsvs[i][1]) {
+                current_index = i;
+                break;
+            }
+        }
+        uint8_t next_index = (current_index == temp) ? 0 : (uint8_t)((current_index + 1) % temp);
+        rgb_matrix_sethsv(rgb_hsvs[next_index][0], rgb_hsvs[next_index][1], rgb_matrix_get_val());
+        return next_index;
+    }
 
-    hs_store_hsv_set(find_index(), rgb_hsv_index);
+    uint8_t rgb_hsv_index = record_color_read_data();
+    if (rgb_hsv_index >= temp) {
+        // 兼容旧版本遗留的越界槽位值（例如六档灯效槽位保存了 6）
+        rgb_hsv_index = (uint8_t)(temp - 1);
+    }
+    rgb_hsv_index = (uint8_t)((rgb_hsv_index + 1) % temp);
+
+    rgb_matrix_sethsv(rgb_hsvs[rgb_hsv_index][0], rgb_hsvs[rgb_hsv_index][1], rgb_matrix_get_val());
+    hs_store_hsv_set(slot, rgb_hsv_index);
     return rgb_hsv_index;
 }
 

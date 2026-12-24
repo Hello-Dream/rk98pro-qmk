@@ -2,7 +2,7 @@
 
 Royal Kludge **RK98PRO**（QMK 路径 `royalkludge/rk98pro_us_triple_mode`）的 QMK 固件、VIA 定义与只读桌面监控。
 
-本仓库以 overlay 形式提供键盘固件：需要叠加到官方 `qmk/qmk_firmware` 的固定提交后编译，不包含完整 QMK 源码树。当前稳定版本 **v1.0.5**（产品版本 `1.0.5`），是 v1.0.4 的 2.4G 发送阻塞、主机卡键与休眠唤醒修复版本，EEPROM 布局和协议均不变；固件、VIA 定义与上位机版本号一致。
+本仓库以 overlay 形式提供键盘固件：需要叠加到官方 `qmk/qmk_firmware` 的固定提交后编译，不包含完整 QMK 源码树。当前测试版本 **v1.0.6-test.1**（产品版本 `1.0.6`），是 v1.0.5 的代码审查问题修复版本；固件、VIA 定义与上位机版本号一致。
 
 ## 特性
 
@@ -28,8 +28,8 @@ Royal Kludge **RK98PRO**（QMK 路径 `royalkludge/rk98pro_us_triple_mode`）的
 
 | 名称 | 当前值 | 递增条件 | 维护位置 |
 | --- | --- | --- | --- |
-| 产品发布版本 | `1.0.5` | 每次发布 | `keyboard.json`、`HS_FIRMWARE_VERSION_*`、上位机 `package.json` / `Cargo.toml`、git tag |
-| EEPROM 设置版本 | `1` | 设置块、RGB 录制或侧灯 HSV 布局变化 | `HS_SETTINGS_VERSION` |
+| 产品发布版本 | `1.0.6` | 每次发布 | `keyboard.json`、`HS_FIRMWARE_VERSION_*`、上位机 `package.json` / `Cargo.toml`、git tag |
+| EEPROM 设置版本 | `2` | 设置块、RGB 录制或侧灯 HSV 布局变化 | `HS_SETTINGS_VERSION` |
 | 状态快照版本 | `1` | 状态快照字段或事件格式变化 | `HS_STATUS_SNAPSHOT_VERSION` |
 
 状态快照版本本次从 `3` 重置为 `1`：23 字节快照布局没有变化，后续布局或事件格式变化时从 `2` 开始递增。上位机只接受当前快照版本 `1`，升级上位机时需同步刷入本次固件。
@@ -38,9 +38,9 @@ Royal Kludge **RK98PRO**（QMK 路径 `royalkludge/rk98pro_us_triple_mode`）的
 
 ## 下载
 
-当前稳定版：**[v1.0.5](https://github.com/Hello-Dream/rk98pro-qmk/releases/tag/v1.0.5)**
+当前测试版：**[v1.0.6-test.1](https://github.com/Hello-Dream/rk98pro-qmk/releases/tag/v1.0.6-test.1)**（预发布）
 
-上一稳定版：[v1.0.4](https://github.com/Hello-Dream/rk98pro-qmk/releases/tag/v1.0.4)
+稳定版：**[v1.0.5](https://github.com/Hello-Dream/rk98pro-qmk/releases/tag/v1.0.5)**
 
 | 文件 | 用途 |
 | --- | --- |
@@ -146,13 +146,13 @@ make royalkludge/rk98pro_us_triple_mode:default:flash
 
 <a id="upgrade-eeprom"></a>
 
-本固件会为自定义持久化设置（`hs_settings`、按键 RGB 录制数据与侧灯 HSV 槽位）写入版本号和有效性标记。设置版本为 1（`HS_SETTINGS_VERSION = 1`）。上位机显示的固件版本来自 `config.h` 的 `HS_FIRMWARE_VERSION_*`，发版时与 `keyboard.json` 的 `version` 保持一致。首次启动或检测到版本 / CRC 不符时，固件会自动：
+本固件会为自定义持久化设置（`hs_settings`、按键 RGB 录制数据与侧灯 HSV 槽位）写入版本号和有效性标记。设置版本为 2（`HS_SETTINGS_VERSION = 2`），按键 RGB 录制块按 4 个通道分别保存 CRC16。上位机显示的固件版本来自 `config.h` 的 `HS_FIRMWARE_VERSION_*`，发版时与 `keyboard.json` 的 `version` 保持一致。首次启动或检测到版本 / CRC 不符时，固件会自动：
 
 - 恢复 QMK 灯效模式 / 亮度、睡眠超时、侧灯模式、背光开关、录制通道等默认设置；
-- 恢复按键 RGB 录制的默认数据；
-- 让 VIA 的键位缓存失效并恢复默认键位。
+- 恢复按键 RGB 录制的默认数据（仅单个通道校验失败时只恢复该通道）；
+- 让 VIA 的键位缓存失效并恢复默认键位（仅设置块失效时触发，RGB 录制块修复不会清空键位）。
 
-普通关机重开不会触发复位：只有在首次刷入、设置版本 / 数据区大小变化、CRC 校验失败或手动清空时，固件才会恢复默认。升级到本修复版本后首次启动会复位一次，之后设置会稳定保留。
+普通关机重开不会触发复位：只有在首次刷入、设置版本 / 数据区大小变化、CRC 校验失败或手动清空时，固件才会恢复默认。升级到本修复版本时 `HS_SETTINGS_VERSION` 从 1 变为 2，首次启动会复位一次，之后设置会稳定保留。
 
 从厂商原版固件首次刷入本固件时**不需要手动清空 EEPROM**。只有降级或 EEPROM 数据异常时，才建议手动清空（任选其一）：
 
@@ -172,7 +172,7 @@ VIA 中还提供：
 - `Lighting → Key RGB Record`：选择录制通道（1~4）、开始/结束录制、清空当前通道、复制到下一通道。
 - `System → General`：睡眠超时、防连击、电量/连接状态和“在键盘上显示电量”。
 - `System → General → Anti-Bounce Filter`：开 / 关短按键过滤（等同 `Fn + Z`）。
-- `System → Power`：空闲调光/关灯、USB 省电、低电阈值与低电亮度、状态侧灯开关；默认 30 秒调光、2 分钟关灯，USB 和无线都启用。`Low Battery Warning` 选 `Off` 会同时关闭低电提示与亮度限制。
+- `System → Power`：空闲调光/关灯、USB 省电、低电阈值与低电亮度、状态侧灯开关；默认 30 秒调光、2 分钟关灯，USB 和无线都启用。`Low Battery Warning` 选 `Off` 会同时关闭低电提示与亮度限制，但不会关闭 3% 过放保护深睡。
 - `System → General → Battery / Connection`：只读显示电量与当前连接状态；`System → General → Show Battery on Keyboard` 等同 `Fn + Enter`。
 
 > 建议使用支持自定义标签的 VIA 版本；不支持时可能不显示 `Battery` / `Connection` 这类只读字段。
@@ -208,7 +208,7 @@ sudo udevadm trigger
 
 规则文件位于 `host/packaging/99-rk98pro.rules`，匹配 VID `342d`、PID `e451`。若上位机提示无法访问 HID 接口，先确认规则已安装并重新插拔；仍失败时检查是否有其他 VIA/监控程序占用该接口。
 
-v1.0.5 固件与上位机使用只读状态通道 `0x22` 和 raw HID 事件推送，上位机只发送 GET，不写键盘。`HS_FIRMWARE_VERSION_*` 与 `keyboard.json` 的 `version` 同步，上位机显示发布版本；`HS_SETTINGS_VERSION` 是 EEPROM 布局版本，与发布版本无关。首次刷入会初始化自定义设置、RGB 录制和动态键位；VIA 自定义 ID `0x10`–`0x21` 与 `rk98pro_us_triple_mode.json` 配合使用。协议说明见 [host/README.md](host/README.md)。
+v1.0.6 固件与上位机使用只读状态通道 `0x22` 和 raw HID 事件推送，上位机只发送 GET，不写键盘。`HS_FIRMWARE_VERSION_*` 与 `keyboard.json` 的 `version` 同步，上位机显示发布版本；`HS_SETTINGS_VERSION` 是 EEPROM 布局版本，与发布版本无关。首次刷入会初始化自定义设置、RGB 录制和动态键位；VIA 自定义 ID `0x10`–`0x21` 与 `rk98pro_us_triple_mode.json` 配合使用。协议说明见 [host/README.md](host/README.md)。
 
 ## 自定义灯效
 

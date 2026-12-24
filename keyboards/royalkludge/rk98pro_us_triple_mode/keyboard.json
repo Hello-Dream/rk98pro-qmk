@@ -2,7 +2,7 @@
     "manufacturer": "RK",
     "keyboard_name": "RK98PRO",
     "maintainer": "yangzheng20003",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "bootloader": "wb32-dfu",
     "bootmagic": {
         "matrix": [0, 0]
@@ -222,7 +222,13 @@
             {"matrix": [0, 3], "x": 37, "y": 0, "flags": 4},
             {"matrix": [0, 2], "x": 25, "y": 0, "flags": 4},
             {"matrix": [0, 1], "x": 12, "y": 0, "flags": 4},
-            {"matrix": [0, 0], "x": 0, "y": 0, "flags": 4}
+            {"matrix": [0, 0], "x": 0, "y": 0, "flags": 4},
+            {"x": 0, "y": 6, "flags": 2},
+            {"x": 0, "y": 32, "flags": 2},
+            {"x": 0, "y": 58, "flags": 2},
+            {"x": 224, "y": 6, "flags": 2},
+            {"x": 224, "y": 32, "flags": 2},
+            {"x": 224, "y": 58, "flags": 2}
         ],
         "max_brightness": 150,
         "val_steps": 30,

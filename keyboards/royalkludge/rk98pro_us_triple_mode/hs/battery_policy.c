@@ -86,7 +86,8 @@ void battery_full_update(battery_full_t *full, bool charging, bool full_signal, 
             full->full_since_ms = 0;
         }
     } else if (filtered == 0xFF || filtered < full_hysteresis) {
-        full->latched = false;
+        full->latched       = false;
+        full->full_since_ms = 0;
     }
 }
 

@@ -42,7 +42,7 @@ impl WpmTracker {
         while self
             .samples
             .front()
-            .map(|sample| sample.t + WINDOW_SECONDS < now)
+            .map(|sample| sample.t.saturating_add(WINDOW_SECONDS) < now)
             .unwrap_or(false)
         {
             self.samples.pop_front();
@@ -56,9 +56,15 @@ impl WpmTracker {
         self.current = 0;
     }
 
-    pub fn snapshot(&self) -> WpmStats {
-        let active: Vec<u8> = self
+    /// 按当前时间只保留最近 5 分钟窗口内的样本并计算统计。
+    pub fn snapshot_at(&self, now: u64) -> WpmStats {
+        let samples: Vec<WpmSample> = self
             .samples
+            .iter()
+            .filter(|sample| sample.t.saturating_add(WINDOW_SECONDS) >= now)
+            .cloned()
+            .collect();
+        let active: Vec<u8> = samples
             .iter()
             .map(|sample| sample.wpm)
             .filter(|wpm| *wpm > 0)
@@ -74,7 +80,7 @@ impl WpmTracker {
             current: self.current,
             peak: self.peak,
             average5m,
-            samples: self.samples.iter().cloned().collect(),
+            samples,
         }
     }
 
@@ -82,7 +88,12 @@ impl WpmTracker {
         self.current = 0;
         self.peak = 0;
         self.samples.clear();
-        self.snapshot()
+        WpmStats {
+            current: 0,
+            peak: 0,
+            average5m: 0.0,
+            samples: Vec::new(),
+        }
     }
 }
 
@@ -97,7 +108,7 @@ mod tests {
         tracker.record(80, 1_001);
         tracker.record(0, 1_002);
 
-        let stats = tracker.snapshot();
+        let stats = tracker.snapshot_at(1_002);
         assert_eq!(stats.current, 0);
         assert_eq!(stats.peak, 80);
         assert_eq!(stats.average5m, 70.0);
@@ -120,6 +131,32 @@ mod tests {
         let mut tracker = WpmTracker::new();
         tracker.record(50, 1_000);
         tracker.record(60, 1_000 + WINDOW_SECONDS + 1);
-        assert_eq!(tracker.snapshot().samples.len(), 1);
+        assert_eq!(tracker.snapshot_at(1_000 + WINDOW_SECONDS + 1).samples.len(), 1);
+    }
+
+    #[test]
+    fn offline_snapshot_drops_expired_samples() {
+        let mut tracker = WpmTracker::new();
+        tracker.record(60, 1_000);
+        tracker.record(0, 1_001);
+        tracker.mark_offline();
+
+        let stats = tracker.snapshot_at(1_000 + WINDOW_SECONDS + 1);
+        assert_eq!(stats.current, 0);
+        assert_eq!(stats.average5m, 0.0);
+        assert!(stats.samples.is_empty());
+    }
+
+    #[test]
+    fn offline_snapshot_keeps_samples_inside_window() {
+        let mut tracker = WpmTracker::new();
+        tracker.record(60, 1_000);
+        tracker.record(0, 1_001);
+        tracker.mark_offline();
+
+        let stats = tracker.snapshot_at(1_000 + WINDOW_SECONDS);
+        assert_eq!(stats.current, 0);
+        assert_eq!(stats.average5m, 60.0);
+        assert_eq!(stats.samples.len(), 2);
     }
 }

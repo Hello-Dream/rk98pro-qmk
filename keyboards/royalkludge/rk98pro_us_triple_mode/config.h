@@ -84,6 +84,8 @@
 
 /* RGB Light */
 #define RGBLED_NUM 6
+/* 6 颗侧灯追加在 RGB Matrix 键灯之后（总 LED 数 106），统一用该宏取侧灯索引。 */
+#define HS_SIDE_LIGHT_LED_INDEX(i) (RGB_MATRIX_LED_COUNT - RGBLED_NUM + (i))
 #define RGBLIGHT_CUSTOM_DRIVER
 #define BREATHING_VAL           40
 #define RAINBOW_MOOD            40
@@ -128,16 +130,16 @@
 
 #define RGBREC_CHANNEL_NUM         4
 
-/* 3.0 存储布局：设置块（含 HSV 槽位）+ RGB 录制块。
+/* 3.0 存储布局：设置块（含 HSV 槽位）+ RGB 录制块（每通道独立 CRC）。
  * 数值与 hs/store.h 的结构体保持一致，布局变化必须递增 HS_SETTINGS_VERSION。 */
 #define HS_SETTINGS_BLOB_SIZE      40
-#define HS_RGBREC_HEADER_SIZE      8
+#define HS_RGBREC_HEADER_SIZE      12
 #define HS_RGBREC_DATA_SIZE        (RGBREC_CHANNEL_NUM * MATRIX_ROWS * MATRIX_COLS * 2)
 #define EECONFIG_USER_DATA_SIZE    (HS_SETTINGS_BLOB_SIZE + HS_RGBREC_HEADER_SIZE + HS_RGBREC_DATA_SIZE)
 
 /* 自定义 EEPROM 数据版本：设置块 / RGB 块 / HSV 槽位布局变化时递增（0-255）。
  * 版本号与数据区大小一起写入 EECONFIG_USER，版本不符时首次启动自动恢复默认。 */
-#define HS_SETTINGS_VERSION        1
+#define HS_SETTINGS_VERSION        2
 
 /* 版本号分三个独立轴，互不跟随：
  * - 产品发布版本：HS_FIRMWARE_VERSION_*，必须与 keyboard.json 的 version 一致；
@@ -146,7 +148,7 @@
  * 快照版本本次从 3 重置为 1；23 字节布局未变，后续变化从 2 开始。 */
 #define HS_FIRMWARE_VERSION_MAJOR  1
 #define HS_FIRMWARE_VERSION_MINOR  0
-#define HS_FIRMWARE_VERSION_PATCH  5
+#define HS_FIRMWARE_VERSION_PATCH  6
 #define HS_STATUS_SNAPSHOT_VERSION 1
 
 #define EECONFIG_USER_DATA_VERSION (0x52000000UL | ((uint32_t)HS_SETTINGS_VERSION << 16) | ((uint32_t)EECONFIG_USER_DATA_SIZE & 0xFFFF))

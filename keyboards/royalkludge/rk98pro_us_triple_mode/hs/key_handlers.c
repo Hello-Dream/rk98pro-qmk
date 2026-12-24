@@ -200,16 +200,7 @@ bool hs_key_handlers_process(uint16_t keycode, keyrecord_t *record) {
 
                     return false;
                 }
-                if (!rgbrec_is_started()) {
-                    rgbrec_start(hs_settings.rgbrec_channel);
-                    hs_rgb_record_flag_set(false);
-                    rgbrec_set_close_all(HSV_BLACK);
-                    ind_set_blink(ind_state_blinkon);
-                } else {
-                    rgbrec_end_current(true);
-                    ind_set_blink(ind_state_none);
-                }
-                hs_settings_update();
+                hs_rgbrec_toggle_record();
             }
 
             return false;

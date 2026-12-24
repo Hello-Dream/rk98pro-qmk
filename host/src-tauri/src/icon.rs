@@ -65,6 +65,20 @@ fn draw_line(buffer: &mut [u8], mut x0: i32, mut y0: i32, x1: i32, y1: i32, colo
     }
 }
 
+const BATTERY_FILL_LEFT: i32 = 7;
+const BATTERY_FILL_RIGHT: i32 = 22;
+
+/// 计算电池填充区域左右边界，确保填充始终落在内框列范围内。
+fn battery_fill_bounds(level: u8) -> Option<(i32, i32)> {
+    let level = level.min(100) as i32;
+    let fill_width = (BATTERY_FILL_RIGHT - BATTERY_FILL_LEFT + 1) * level / 100;
+    if fill_width <= 0 {
+        None
+    } else {
+        Some((BATTERY_FILL_LEFT, BATTERY_FILL_LEFT + fill_width - 1))
+    }
+}
+
 fn level_color(status: Option<&Status>) -> [u8; 4] {
     let Some(status) = status else {
         return [135, 135, 135, 255];
@@ -89,10 +103,9 @@ pub fn battery_icon(status: Option<&Status>) -> Image<'static> {
     fill_rect(&mut pixels, 25, 13, 27, 18, outline);
     fill_rect(&mut pixels, 7, 11, 22, 20, [40, 40, 40, 255]);
 
-    let level = status.and_then(|value| value.battery).unwrap_or(0).min(100) as i32;
-    let fill_width = 15 * level / 100;
-    if fill_width > 0 {
-        fill_rect(&mut pixels, 8, 12, 8 + fill_width, 19, level_color(status));
+    let level = status.and_then(|value| value.battery).unwrap_or(0).min(100);
+    if let Some((left, right)) = battery_fill_bounds(level) {
+        fill_rect(&mut pixels, left, 12, right, 19, level_color(status));
     }
 
     if status
@@ -118,4 +131,17 @@ pub fn battery_icon(status: Option<&Status>) -> Image<'static> {
     }
 
     Image::new_owned(pixels, SIZE as u32, SIZE as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn battery_fill_stays_within_inner_frame() {
+        assert_eq!(battery_fill_bounds(0), None);
+        assert_eq!(battery_fill_bounds(50), Some((7, 14)));
+        assert_eq!(battery_fill_bounds(100), Some((7, 22)));
+        assert_eq!(battery_fill_bounds(150), Some((7, 22)));
+    }
 }

@@ -62,6 +62,7 @@ void nkr_indicators_hook(uint8_t index) {
 void hs_bat_indicators_task(void) {
     static uint32_t battery_process_time = 0;
     uint8_t         battery              = hs_battery_percent();
+    bool            protect_low          = (battery != 0xFF && hs_battery_low_confirmed());
 
     if (hs_battery_is_full()) { // 充满
         battery_process_time = 0;
@@ -69,15 +70,14 @@ void hs_bat_indicators_task(void) {
     } else if (hs_battery_charging()) { // 充电中
         battery_process_time = 0;
         gpio_write_pin(LED_POV_PIN, 0);
-    } else if (hs_power.low_bat_level > 0 && battery != 0xFF && battery <= hs_power_low_bat_threshold()) { // 低电：侧灯提示，Win 灯只保留 Win 锁定
+    } else if (protect_low) { // 3% 过放保护独立于低电提示开关，Win 灯只保留 Win 锁定
         gpio_write_pin(LED_POV_PIN, 1);
-        if (hs_battery_low_confirmed()) { // 低电保护：切 USB 并进入深睡，防止过放
+        if (!hs_session_lower_sleep()) {
             if (!battery_process_time) {
                 battery_process_time = timer_read32();
                 // 进入保护倒计时时用数字排电量条明确提示当前电量
                 hs_bat_show();
-            }
-            if (battery_process_time && timer_elapsed32(battery_process_time) > 20000) {
+            } else if (timer_elapsed32(battery_process_time) > 20000) {
                 battery_process_time = 0;
                 clear_keyboard();
                 hs_session_lower_sleep_set(true);
@@ -364,7 +364,7 @@ void hs_status_render(uint8_t led_min, uint8_t led_max) {
     RGB      color   = hs_status_color;
 
     for (uint8_t i = 0; i < RGBLED_NUM; i++) {
-        uint8_t index = RGB_MATRIX_LED_COUNT - RGBLED_NUM + i;
+        uint8_t index = HS_SIDE_LIGHT_LED_INDEX(i);
         if (index < led_min || index >= led_max) continue;
 
         bool on = false;

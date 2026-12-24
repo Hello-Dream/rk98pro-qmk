@@ -14,6 +14,7 @@
 
 #define HS_SETTINGS_FIELDS_SIZE 24
 #define HS_POWER_FIELDS_SIZE    6
+#define HS_RGBREC_CHANNEL_SIZE  (HS_RGBREC_DATA_SIZE / RGBREC_CHANNEL_NUM)
 #define HS_RGBREC_BLOB_SIZE     (HS_RGBREC_HEADER_SIZE + HS_RGBREC_DATA_SIZE)
 
 typedef struct PACKED {
@@ -51,8 +52,7 @@ typedef struct PACKED {
     uint16_t magic;
     uint8_t  version;
     uint8_t  reserved;
-    uint16_t crc;
-    uint16_t reserved2;
+    uint16_t crc[RGBREC_CHANNEL_NUM];
     uint8_t  data[HS_RGBREC_DATA_SIZE];
 } hs_rgbrec_blob_t;
 
@@ -60,6 +60,9 @@ _Static_assert(sizeof(hs_settings_t) == HS_SETTINGS_FIELDS_SIZE, "hs_settings_t 
 _Static_assert(sizeof(hs_power_t) == HS_POWER_FIELDS_SIZE, "hs_power_t layout changed");
 _Static_assert(sizeof(hs_settings_blob_t) == 38, "hs_settings_blob_t must be 38 bytes");
 _Static_assert(HS_SETTINGS_BLOB_SIZE >= sizeof(hs_settings_blob_t), "settings blob size too small");
+_Static_assert(HS_RGBREC_HEADER_SIZE == 12, "RGB record header must be 12 bytes");
+_Static_assert((HS_RGBREC_CHANNEL_SIZE * RGBREC_CHANNEL_NUM) == HS_RGBREC_DATA_SIZE, "RGB channel size must match data size");
+_Static_assert((HS_RGBREC_CHANNEL_SIZE % 4) == 0, "RGB channel size must be 4-byte aligned");
 _Static_assert(sizeof(hs_rgbrec_blob_t) == HS_RGBREC_BLOB_SIZE, "hs_rgbrec_blob_t layout changed");
 _Static_assert((HS_SETTINGS_BLOB_SIZE % 4) == 0, "settings blob must stay 4-byte aligned");
 
@@ -82,8 +85,8 @@ uint8_t hs_store_hsv_get(uint8_t index);
 void    hs_store_hsv_set(uint8_t index, uint8_t value);
 
 uint16_t hs_store_rgb_size(void);
-uint16_t hs_store_rgb_crc(void);
 void     hs_store_rgb_read(uint16_t offset, uint16_t size, uint8_t *data);
 void     hs_store_rgb_write(uint16_t offset, uint16_t size, const uint8_t *data);
+void     hs_store_rgb_copy(uint16_t dst_offset, uint16_t src_offset, uint16_t size);
 void     hs_store_rgb_commit(void);
 void     hs_store_rgb_defaults(void);

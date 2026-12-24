@@ -187,6 +187,13 @@ bool hs_record_last_mode_update(void) {
     return true;
 }
 
+// 进入录制预览前确保背光总开关、RGB Matrix 与 LED 供电处于可见状态
+static void hs_rgbrec_ensure_visible(void) {
+    hs_power_rgb_user_enabled();
+    rgb_matrix_enable_noeeprom();
+    hs_led_power_update();
+}
+
 // 切换录制通道：录制中先保存当前通道，再读取并预览新通道
 void hs_rgbrec_switch_channel(uint8_t channel) {
     if (channel >= RGBREC_CHANNEL_NUM) {
@@ -196,6 +203,8 @@ void hs_rgbrec_switch_channel(uint8_t channel) {
     if (rgbrec_is_started() && hs_settings.rgbrec_channel == channel) {
         return; // 已在该通道录制，不打断当前录制
     }
+
+    hs_rgbrec_ensure_visible();
 
     // 未录制且已是当前通道时保留预览，只跳过 EEPROM 持久化。
     if (!rgbrec_is_started() && hs_settings.rgbrec_channel == channel) {
@@ -230,6 +239,7 @@ void hs_rgbrec_toggle_record(void) {
         rgbrec_end_current(true);
         ind_set_blink(ind_state_none);
     } else {
+        hs_rgbrec_ensure_visible();
         hs_record_last_mode_update();
         if (!rgbrec_start(hs_settings.rgbrec_channel)) {
             return;
@@ -248,6 +258,7 @@ void hs_rgbrec_clear_current(void) {
         channel = 0;
     }
 
+    hs_rgbrec_ensure_visible();
     if (rgbrec_is_started()) {
         rgbrec_end_current(false); // 清空优先，丢弃本次未完成的录制
     }
@@ -267,6 +278,7 @@ void hs_rgbrec_copy_next(void) {
     }
     uint8_t to = (from + 1) % RGBREC_CHANNEL_NUM;
 
+    hs_rgbrec_ensure_visible();
     if (rgbrec_is_started()) {
         rgbrec_end_current(true); // 先保存当前录制，再复制
     }
