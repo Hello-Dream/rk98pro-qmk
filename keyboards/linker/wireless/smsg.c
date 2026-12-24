@@ -120,3 +120,18 @@ bool smsg_is_busy(void) {
 
     return false;
 }
+
+/* 返回当前还能排入的包数量，供上层在入队前避免阻塞式等待。 */
+uint8_t smsg_free_slots(void) {
+    uint8_t used;
+
+    if (smsg_instance.in_ptr == smsg_instance.out_ptr) {
+        used = 0;
+    } else if (smsg_instance.in_ptr > smsg_instance.out_ptr) {
+        used = (uint8_t)(smsg_instance.in_ptr - smsg_instance.out_ptr);
+    } else {
+        used = (uint8_t)(SMSG_NUM - (smsg_instance.out_ptr - smsg_instance.in_ptr));
+    }
+
+    return (uint8_t)(SMSG_NUM - 1 - used);
+}

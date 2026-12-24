@@ -19,7 +19,8 @@
 #endif
 
 #ifndef MD_SEND_PKT_PAYLOAD_MAX
-#    define MD_SEND_PKT_PAYLOAD_MAX ((MD_RAW_SIZE) + 4)
+/* 需容纳最长的厂商/产品名命令（46 字节 + 命令/长度/校验），不能只按 RAW 帧估算 */
+#    define MD_SEND_PKT_PAYLOAD_MAX 64
 #endif
 
 #ifndef MD_BT1_NAME
@@ -161,6 +162,12 @@ static void md_receive_msg_task(void) {
 
                 // raw data
                 if ((md_rev_payload[0] == MD_REV_CMD_RAW) && (md_rev_payload[1] == MD_REV_CMD_RAW_OUT)) {
+                    if (data > MD_RAW_SIZE) {
+                        // 异常长度直接丢弃当前帧并重新同步，避免写越界
+                        data_count  = 0;
+                        data_remain = 0;
+                        continue;
+                    }
                     md_rev_payload[data_count++] = data;
                     data_remain                  = data + 1;
                     continue;
@@ -305,7 +312,7 @@ uint8_t md_get_version(void) {
 
 void md_send_pkt(uint8_t *data, uint32_t len) {
 
-    if (!data || !len) {
+    if (!data || !len || len > MD_SEND_PKT_PAYLOAD_MAX) {
         return;
     }
 

@@ -16,6 +16,7 @@ typedef enum {
 void smsg_init(void);
 bool smsg_push(uint8_t *buf, uint32_t size);
 uint32_t smsg_peek(uint8_t *buf);
+uint8_t smsg_free_slots(void);
 void smsg_pop(void);
 smsg_states_t smsg_get_state(void);
 void smsg_set_state(smsg_states_t state);

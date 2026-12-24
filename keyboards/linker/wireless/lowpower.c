@@ -259,14 +259,9 @@ void lpwr_stop_cb(void) {
     lpwr_stop_hook_pre();
     lpwr_enter_stop();
 
-    switch (lpwr_get_sleep_wakeupcd()) {
-        case LPWR_WAKEUP_UART: {
-            lpwr_set_state(LPWR_STOP);
-        } break;
-        default: {
-            lpwr_set_state(LPWR_WAKEUP);
-        } break;
-    }
+    /* 任何唤醒源（含 UART）都先进入唤醒流程，避免主循环被 UART 活动挡在休眠里；
+     * 低电保护的唤醒源限制由 lpwr_stop_hook_post() 自行覆盖回 STOP。 */
+    lpwr_set_state(LPWR_WAKEUP);
 
     lpwr_stop_hook_post();
 }
