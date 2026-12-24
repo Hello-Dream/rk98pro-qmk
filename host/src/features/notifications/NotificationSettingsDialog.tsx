@@ -1,6 +1,14 @@
 import { Bell, Send } from 'lucide-react';
-import { Dialog, DialogContent } from '../../components/ui/dialog';
-import { Button } from '../../components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
 import { api } from '../../lib/api';
 import { usePreferences, useSavePreferences } from '../../lib/queries';
 import { useUiStore } from '../../store/ui';
@@ -46,41 +54,55 @@ export default function NotificationSettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        title="通知设置"
-        description="只保存在本机，不会写入键盘。"
-      >
-        <div className="space-y-4">
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>通知设置</DialogTitle>
+          <DialogDescription>只保存在本机，不会写入键盘。</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
           {preferences.isLoading || !current ? (
-            <p className="text-sm text-slate-400">读取通知设置…</p>
+            <p className="text-sm text-muted-foreground">读取通知设置…</p>
           ) : (
             FIELDS.map((field) => (
-              <label
+              <div
                 key={field.key}
-                className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-950/40 p-3"
+                className="flex items-center justify-between gap-4 rounded-xl bg-surface-block px-3.5 py-3"
               >
-                <span>
-                  <strong className="block text-sm text-slate-200">{field.label}</strong>
-                  <span className="text-xs text-slate-500">{field.hint}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 accent-cyan-400"
+                <div className="min-w-0">
+                  <label
+                    htmlFor={`notify-${field.key}`}
+                    className="block cursor-pointer text-sm font-medium text-foreground"
+                  >
+                    {field.label}
+                  </label>
+                  <p
+                    id={`notify-${field.key}-hint`}
+                    className="mt-0.5 text-xs text-muted-foreground"
+                  >
+                    {field.hint}
+                  </p>
+                </div>
+                <Switch
+                  id={`notify-${field.key}`}
                   checked={current[field.key]}
                   disabled={save.isPending}
-                  onChange={() => toggle(field.key)}
+                  aria-describedby={`notify-${field.key}-hint`}
+                  onCheckedChange={() => toggle(field.key)}
                 />
-              </label>
+              </div>
             ))
           )}
 
-          <div className="flex items-center justify-between gap-3 border-t border-slate-800 pt-4">
-            <p className="text-xs text-slate-500">
-              <Bell className="mr-1 inline h-3.5 w-3.5" />
+          <Separator className="my-1" />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Bell className="size-3.5 shrink-0" />
               通知由本机发送，键盘离线时仍然有效。
             </p>
-            <Button size="sm" onClick={test}>
-              <Send className="h-3.5 w-3.5" />
+            <Button size="sm" variant="secondary" onClick={test}>
+              <Send className="size-3.5" />
               测试通知
             </Button>
           </div>

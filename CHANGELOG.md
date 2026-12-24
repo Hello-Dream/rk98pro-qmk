@@ -7,6 +7,14 @@
 
 ## [1.0.5] - 2026-12-24
 
+### 测试版（v1.0.5-test.1）：上位机界面重设计（shadcn/ui）
+
+- 前端保留 Tauri 2 + React 19 + Vite + TypeScript strict + Tailwind CSS 4，引入 shadcn/ui（Radix 底层，`components.json` 为 `radix-nova`）与 Tailwind 4 CSS 变量主题；新增 `host/src/components/ui/` 组件层（`alert`/`badge`/`button`/`card`/`dialog`/`separator`/`sonner`/`switch`/`toggle-group`/`tooltip`）。
+- 新增外观页（`/appearance`）：跟随系统/亮/暗主题、5 种主色预设（blue/teal/orange/pink/violet）与纯黑模式，偏好仅保存在本机 `localStorage`（key `rk98pro-monitor.ui.v1`），不新增 Tauri 命令、不写键盘。
+- 重做状态页、电量页与通知设置对话框的视觉与布局；Toast 统一迁移到 Sonner，保留全部只读数据、文案、历史/WPM/通知行为。
+- 新增 32px 自绘标题栏（置顶/最小化/最大化还原/关闭）与三档响应式导航（展开侧栏/图标栏/底部 Dock）；窗口隐藏原生标题栏、初始 980×700、最小 420×560，capability 仅增加所需窗口控制权限；关闭按钮继续走 Rust 关闭到托盘逻辑。
+- 只读命令面、协议版本 1（23 字节快照）、Rust 监控核心、托盘/通知/历史持久化、Linux udev 规则与打包产物均保持不变；产品版本保持 1.0.5，测试版标签为 `v1.0.5-test.1`，稳定版仍为 `v1.0.5`。
+
 ### 2.4G 发送与卡键修复
 
 - `wireless_send_nkro()` 移除发送队列的阻塞式等待，改为非阻塞地保留最新按键报告并在有空位/链路恢复后补发，避免 2.4G 模块/串口无响应时拖死主循环。

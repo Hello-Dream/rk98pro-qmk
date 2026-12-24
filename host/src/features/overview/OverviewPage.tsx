@@ -1,14 +1,22 @@
-import { BatteryCharging, Link2, Radio } from 'lucide-react';
+import { BatteryCharging, Link2, Radio, WifiOff } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { Card, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { useHistory, useStatus } from '../../lib/queries';
-import { cn } from '../../components/ui/utils';
+import { cn } from '@/lib/utils';
 import WpmCard from '../wpm/WpmCard';
 import {
-  CHARGING_CHARGING,
-  CHARGING_FULL,
   FLAG_ANTI_BOUNCE,
   FLAG_MAC,
   FLAG_RGBREC,
@@ -17,6 +25,7 @@ import {
   MODE_UNKNOWN,
   POWER_UNKNOWN,
   batteryLabel,
+  chargingLabel,
   effectiveCharging,
   hasFlag,
   isOnline,
@@ -39,78 +48,92 @@ export default function OverviewPage() {
   return (
     <div className="space-y-5">
       {!online ? (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
-          键盘当前未连接。请使用 USB 有线或 2.4G 接收器；蓝牙模式不提供 raw HID 状态通道。
-        </div>
+        <Alert variant="warning">
+          <WifiOff />
+          <div className="min-w-0">
+            <AlertTitle>键盘当前未连接</AlertTitle>
+            <AlertDescription>
+              请使用 USB 有线或 2.4G 接收器；蓝牙模式不提供 raw HID 状态通道。
+            </AlertDescription>
+          </div>
+        </Alert>
       ) : null}
 
-      <Card className="relative overflow-hidden">
-        <div className="absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
-        <div className="relative grid gap-6 md:grid-cols-[220px_1fr]">
+      <Card>
+        <div className="grid items-center gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
           <div className="flex items-center justify-center">
-            <div className="relative grid h-48 w-48 place-items-center">
-              <svg viewBox="0 0 200 200" className="absolute inset-0 -rotate-90">
-                <circle cx="100" cy="100" r="86" fill="none" stroke="#1e293b" strokeWidth="10" />
+            <div className="relative grid size-44 place-items-center sm:size-48">
+              <svg
+                viewBox="0 0 200 200"
+                className="absolute inset-0 size-full -rotate-90 text-primary"
+                aria-hidden="true"
+              >
                 <circle
                   cx="100"
                   cy="100"
                   r="86"
                   fill="none"
-                  stroke="url(#battery-gradient)"
+                  stroke="var(--surface-block)"
                   strokeWidth="10"
-                  strokeLinecap="round"
-                  pathLength="100"
-                  strokeDasharray={`${battery ?? 0} 100`}
                 />
-                <defs>
-                  <linearGradient id="battery-gradient" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#22d3ee" />
-                    <stop offset="100%" stopColor="#a78bfa" />
-                  </linearGradient>
-                </defs>
+                {battery != null && battery > 0 ? (
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="86"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    pathLength="100"
+                    strokeDasharray={`${battery} 100`}
+                    className="transition-[stroke-dasharray] duration-500"
+                  />
+                ) : null}
               </svg>
-              <div className="text-center">
-                <div className="text-5xl font-semibold tracking-tight">
+              <div className="relative text-center">
+                <div className="text-5xl font-semibold tracking-tight tabular-nums">
                   {batteryLabel(battery).replace('%', '')}
-                  <span className="text-lg text-slate-500">%</span>
+                  <span className="ml-0.5 text-lg font-medium text-muted-foreground">%</span>
                 </div>
-                <div className="mt-1 text-xs text-slate-400">
-                  {charging === CHARGING_FULL
-                    ? '已充满'
-                    : charging === CHARGING_CHARGING
-                      ? '充电中'
-                      : '放电中'}
-                </div>
+                <div className="mt-1 text-xs text-muted-foreground">{chargingLabel(charging)}</div>
               </div>
             </div>
           </div>
 
           <div className="flex min-w-0 flex-col justify-center">
             <div className="flex items-center gap-2">
-              <span className={cn('h-2.5 w-2.5 rounded-full', online ? 'bg-emerald-400' : 'bg-slate-600')} />
-              <strong className="text-lg">{statusSummary(status)}</strong>
+              <span
+                className={cn(
+                  'size-2.5 shrink-0 rounded-full',
+                  online ? 'bg-success' : 'bg-muted-foreground',
+                )}
+                aria-hidden="true"
+              />
+              <strong className="truncate text-lg font-semibold tracking-tight">
+                {statusSummary(status)}
+              </strong>
             </div>
-            <p className="mt-2 text-sm text-slate-400">
+            <p className="mt-2 text-sm text-muted-foreground">
               {online
                 ? `${modeLabel(status?.mode ?? MODE_UNKNOWN)} · ${linkLabel(status?.link ?? LINK_UNKNOWN)}`
                 : '等待键盘唤醒或插入接收器'}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Link
-                to="/battery"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 text-sm text-slate-100 hover:bg-slate-700"
-              >
-                <BatteryCharging className="h-4 w-4" />
-                查看电量历史
-              </Link>
+              <Button asChild>
+                <Link to="/battery">
+                  <BatteryCharging className="size-4" />
+                  查看电量历史
+                </Link>
+              </Button>
               <span
-                className="text-xs text-slate-500"
+                className="text-xs text-muted-foreground"
                 title={`设置 ${status?.settingsVersion ?? '--'} · 快照 ${status?.version ?? '--'} · 无线模块 ${status?.wirelessVersion ?? '--'}`}
               >
                 固件 {status?.firmwareVersion ?? '--'}
               </span>
             </div>
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-muted-foreground">
               更新于{' '}
               {status?.updatedAt
                 ? formatDistanceToNow(status.updatedAt * 1000, { addSuffix: true, locale: zhCN })
@@ -131,10 +154,12 @@ export default function OverviewPage() {
             '键盘当前活动层',
           ],
         ].map(([label, value, hint]) => (
-          <Card key={label}>
-            <p className="text-xs text-slate-500">{label}</p>
-            <strong className="mt-2 block text-2xl font-semibold text-slate-100">{value}</strong>
-            <p className="mt-1 text-xs text-slate-500">{hint}</p>
+          <Card key={label} className="gap-0 p-4 sm:p-5">
+            <p className="text-xs font-medium text-muted-foreground">{label}</p>
+            <strong className="mt-2 block text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+              {value}
+            </strong>
+            <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
           </Card>
         ))}
       </div>
@@ -146,34 +171,28 @@ export default function OverviewPage() {
               <CardTitle>锁定键与布局</CardTitle>
               <CardDescription>来自键盘状态快照</CardDescription>
             </div>
-            <Link2 className="h-5 w-5 text-cyan-300" />
+            <CardAction>
+              <Link2 className="size-5 text-primary" />
+            </CardAction>
           </CardHeader>
-          <div className="flex flex-wrap gap-2">
+          <CardContent className="flex flex-wrap gap-2">
             {locks.map((lock) => (
-              <span
+              <Badge
                 key={lock.label}
-                className={cn(
-                  'rounded-full border px-3 py-1.5 text-sm',
-                  lock.active
-                    ? 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200'
-                    : 'border-slate-800 bg-slate-950/40 text-slate-500',
-                )}
+                variant={lock.active ? 'soft' : 'secondary'}
+                className="gap-2 px-3 py-1.5 text-sm"
               >
                 {lock.label}
-                <span className="ml-2 text-xs">{lock.active ? '开' : '关'}</span>
-              </span>
+                <span className="text-xs opacity-70">{lock.active ? '开' : '关'}</span>
+              </Badge>
             ))}
-            <span
-              className={cn(
-                'rounded-full border px-3 py-1.5 text-sm',
-                hasFlag(status, FLAG_MAC)
-                  ? 'border-violet-400/40 bg-violet-400/10 text-violet-200'
-                  : 'border-slate-800 bg-slate-950/40 text-slate-500',
-              )}
+            <Badge
+              variant={hasFlag(status, FLAG_MAC) ? 'soft' : 'secondary'}
+              className="px-3 py-1.5 text-sm"
             >
               {hasFlag(status, FLAG_MAC) ? 'macOS 布局' : 'Windows 布局'}
-            </span>
-          </div>
+            </Badge>
+          </CardContent>
         </Card>
 
         <Card>
@@ -182,28 +201,32 @@ export default function OverviewPage() {
               <CardTitle>灯光与功能</CardTitle>
               <CardDescription>背光、录制与防连击状态</CardDescription>
             </div>
-            <Radio className="h-5 w-5 text-cyan-300" />
+            <CardAction>
+              <Radio className="size-5 text-primary" />
+            </CardAction>
           </CardHeader>
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            {[
-              ['背光', hasFlag(status, FLAG_RGB_ON) ? '开启' : '关闭'],
-              ['亮度', status?.rgbBrightness == null ? '--' : String(status.rgbBrightness)],
-              [
-                'RGB 录制',
-                hasFlag(status, FLAG_RGBREC)
-                  ? `通道 ${status?.rgbrecChannel == null ? '?' : status.rgbrecChannel + 1}`
-                  : '未录制',
-              ],
-              ['防连击', hasFlag(status, FLAG_ANTI_BOUNCE) ? '开启' : '关闭'],
-              ['无线模块', status?.wirelessVersion ? String(status.wirelessVersion) : '--'],
-              ['空闲时间', status == null ? '--' : `${status.idleSeconds}s`],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded-xl bg-slate-950/40 p-3">
-                <dt className="text-xs text-slate-500">{label}</dt>
-                <dd className="mt-1 font-medium text-slate-200">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <CardContent>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              {[
+                ['背光', hasFlag(status, FLAG_RGB_ON) ? '开启' : '关闭'],
+                ['亮度', status?.rgbBrightness == null ? '--' : String(status.rgbBrightness)],
+                [
+                  'RGB 录制',
+                  hasFlag(status, FLAG_RGBREC)
+                    ? `通道 ${status?.rgbrecChannel == null ? '?' : status.rgbrecChannel + 1}`
+                    : '未录制',
+                ],
+                ['防连击', hasFlag(status, FLAG_ANTI_BOUNCE) ? '开启' : '关闭'],
+                ['无线模块', status?.wirelessVersion ? String(status.wirelessVersion) : '--'],
+                ['空闲时间', status == null ? '--' : `${status.idleSeconds}s`],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl bg-surface-block px-3.5 py-3">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 font-medium text-foreground tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
         </Card>
       </div>
 
@@ -216,23 +239,30 @@ export default function OverviewPage() {
             <CardDescription>低电、充满与连接变化</CardDescription>
           </div>
         </CardHeader>
-        <div className="space-y-2">
+        <CardContent>
           {events.length ? (
-            events.map((event) => (
-              <div key={`${event.t}-${event.title}`} className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <strong className="text-sm text-slate-200">{event.title}</strong>
-                  <span className="text-[11px] text-slate-500">
-                    {formatDistanceToNow(event.t * 1000, { addSuffix: true, locale: zhCN })}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-400">{event.message}</p>
-              </div>
-            ))
+            <ul className="space-y-2">
+              {events.map((event) => (
+                <li
+                  key={`${event.t}-${event.title}`}
+                  className="rounded-xl bg-surface-block px-3.5 py-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <strong className="min-w-0 text-sm font-medium text-foreground">
+                      {event.title}
+                    </strong>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {formatDistanceToNow(event.t * 1000, { addSuffix: true, locale: zhCN })}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{event.message}</p>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="text-sm text-slate-500">暂无事件</p>
+            <p className="text-sm text-muted-foreground">暂无事件</p>
           )}
-        </div>
+        </CardContent>
       </Card>
     </div>
   );

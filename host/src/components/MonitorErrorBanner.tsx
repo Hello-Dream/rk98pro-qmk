@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useMonitorError } from '../lib/queries';
 
 const TITLES: Record<string, string> = {
@@ -22,16 +23,13 @@ export default function MonitorErrorBanner() {
   }
 
   return (
-    <div
-      role="alert"
-      className="mb-4 flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100"
-    >
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+    <Alert variant="warning" className="mb-4">
+      <AlertTriangle />
       <div className="min-w-0">
-        <strong className="block">{TITLES[error.kind] ?? '键盘连接异常'}</strong>
-        <p className="mt-1 text-amber-200/90">{HINTS[error.kind] ?? error.message}</p>
-        <p className="mt-1 break-words text-xs text-amber-200/60">{error.message}</p>
+        <AlertTitle>{TITLES[error.kind] ?? '键盘连接异常'}</AlertTitle>
+        <AlertDescription>{HINTS[error.kind] ?? error.message}</AlertDescription>
+        <p className="mt-1 break-words text-xs opacity-70">{error.message}</p>
       </div>
-    </div>
+    </Alert>
   );
 }

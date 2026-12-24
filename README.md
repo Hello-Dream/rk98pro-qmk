@@ -14,7 +14,7 @@ Royal Kludge **RK98PRO**（QMK 路径 `royalkludge/rk98pro_us_triple_mode`）的
 - 实用功能：`Fn + M` 鼠标模式、`Fn + X/C/V` 动态宏、`Fn + Caps Lock` Caps Word
 - 防连击：`Fn + Z` 开关短按键过滤（同键松开后 20ms 内的重复按下会被忽略）
 - 去抖固定 **10ms**
-- 配套上位机 [host/](host/README.md)：Tauri 2 + React 19 只读监控，托盘 + 状态 / 电量 / WPM 统计 / 通知；不写键盘，配置仍由 VIA 完成
+- 配套上位机 [host/](host/README.md)：Tauri 2 + React 19 + shadcn/ui 只读监控，托盘 + 状态 / 电量 / WPM 统计 / 通知 / 外观设置；不写键盘，配置仍由 VIA 完成
 
 ### 电源与续航
 
@@ -82,7 +82,7 @@ Royal Kludge **RK98PRO**（QMK 路径 `royalkludge/rk98pro_us_triple_mode`）的
 ├── .gitattributes
 ├── .github/workflows/build.yml # CI：校验、编译与发布
 ├── scripts/                    # 约束检查与 VIA JSON 校验
-├── host/                       # Tauri 2 + React 只读监控（状态 / 电量 / WPM / 通知）
+├── host/                       # Tauri 2 + React 19 + shadcn/ui 只读监控（状态 / 电量 / WPM / 通知 / 外观）
 └── keyboards/
     ├── linker/wireless/        # 无线模块（随仓库提供）
     └── royalkludge/
@@ -179,14 +179,15 @@ VIA 中还提供：
 
 ## 上位机
 
-`host/` 提供 Tauri 2 只读桌面监控（Windows / Linux），通过 VIA raw HID 读取并显示：
+`host/` 提供 Tauri 2 + React 19 + shadcn/ui 只读桌面监控（Windows / Linux），通过 VIA raw HID 读取并显示：
 
 - 电量、充电、模式/链路、电源阶段、层、锁定键、WPM、RGB/录制状态；
 - 6 小时 / 24 小时 / 7 天电量历史，曲线平滑并保留离线空档；历史按 30 秒防抖写入，正常退出前刷新；
 - WPM 当前、峰值、5 分钟平均和曲线，统计只保存在本机内存，可手动重置；
 - 低电、充满、断连/重连桌面通知，可在上位机中分别开关；
 - 托盘电池图标、状态摘要、打开面板、立即刷新和退出；
-- 找不到设备时区分旧固件不兼容、Linux 权限/udev、未找到设备或 HID 超时，并给出处理建议。
+- 找不到设备时区分旧固件不兼容、Linux 权限/udev、未找到设备或 HID 超时，并给出处理建议；
+- 状态、电量、外观三个页面与自绘标题栏；外观页支持跟随系统/亮/暗、5 种主色预设与纯黑模式，偏好仅保存在本机且不写键盘。
 
 上位机不提供改键、灯光、键盘设置、无线切换、备份或诊断写入；这些配置仍由 VIA 完成。上位机只发送只读的 `GET 0x22`，不向键盘发送任何 SET 或控制命令。
 

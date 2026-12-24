@@ -10,6 +10,39 @@ RK98PRO 的只读桌面监控。上位机只显示电量、键盘功能状态和
 - 低电、充满、断连/重连桌面通知，可分别关闭。
 - 托盘电池图标、状态摘要、打开面板、立即刷新和退出。
 - 找设备失败时显示可操作诊断：旧固件不支持、Linux 权限/udev、未找到设备或 HID 访问异常。
+- 状态、电量、外观三个页面与响应式桌面外壳；外观页支持跟随系统/亮/暗主题、5 种主色预设和纯黑模式，偏好仅保存在本机。
+
+## 页面与路由
+
+前端使用 Hash 路由，刷新后保持当前页面；三档响应式导航在桌面、窄窗口与最小 420×560 下均可访问全部入口。
+
+- `/` 键盘状态（状态页）：电池环与充放电状态、连接摘要（在线/离线、模式、链路）、固件版本与更新时间；当前模式、链路状态、电源状态、当前层/默认层四项指标；锁定键与 macOS/Windows 布局；背光、亮度、RGB 录制通道或未录制、防连击、无线模块版本与空闲时间；WPM 统计卡片与最近 5 条历史事件（无事件显示“暂无事件”）。离线时显示未连接 Alert，并说明需使用 USB 有线或 2.4G 接收器、蓝牙模式不提供 raw HID。
+- `/battery` 电量历史（电量页）：默认 24 小时，可切换 6 小时/24 小时/7 天；图表显示 100/50/0 参考刻度并保留离线空档，不把缺失数据连成直线；显示当前、区间平均、区间最低、采样点数、当前电池详情与记录说明；无数据时显示“还没有足够的采样数据”。
+- `/appearance` 外观（外观页）：主题模式（跟随系统/亮色/暗色）、主色预设（蓝色/青绿/橙色/粉色/紫色）与纯黑模式开关，修改立即生效并持久化；页面注明“仅保存在本机，不会写入键盘。”。
+- 页头通知设置按钮打开模态“通知设置”对话框（说明“只保存在本机，不会写入键盘。”），包含低电、充满、断连三个独立开关与“测试通知”；切换即保存并显示成功/失败 Toast。
+- 页头“立即刷新”调用现有刷新接口：请求中按钮禁用并显示旋转忙碌图标，成功提示“已请求刷新”，失败显示错误 Toast。
+
+## 桌面外壳与响应式导航
+
+- 主窗口初始 980×700、居中、可缩放，最小尺寸 420×560；`tauri.conf.json` 设置 `decorations: false` 隐藏系统原生标题栏（不启用透明窗口）。
+- 32px 自绘标题栏 `src/components/TitleBar.tsx`：居中标题“RK98PRO Monitor”，空白区域通过 `data-tauri-drag-region` 拖动；右侧为置顶/取消置顶、最小化、最大化/还原与关闭按钮，监听窗口 `onResized` 同步最大化状态与图标。
+- 窗口权限最小化：`capabilities/default.json` 保留 `core:default`、`notification:default`，并只增加 `core:window:allow-start-dragging`、`allow-minimize`、`allow-toggle-maximize`、`allow-close`、`allow-is-maximized`、`allow-set-always-on-top`；不新增 Tauri 命令或键盘写接口。
+- 关闭按钮调用 Tauri `close()`，与系统关闭请求一致，继续由 Rust `CloseRequested` 逻辑处理：托盘可用时隐藏到托盘并继续监控，托盘不可用时正常退出；托盘菜单“退出”仍先刷新未落盘历史数据再结束进程。
+- 响应式断点：宽度大于 840px 显示展开侧栏（RK98PRO 品牌、三项导航、连接摘要）；601–840px 收起为仅图标栏（图标 + Tooltip/aria-label）；不超过 600px 隐藏侧栏并显示底部 Dock。所有页面在主区域内纵向滚动且不产生横向溢出，最小 420×560 可用。
+- 页头显示眉题“RK98PRO 三模键盘”、当前页标题、在线/离线徽标、通知设置按钮与立即刷新按钮。
+
+## 主题与设计系统
+
+- 采用 shadcn/ui 设计语义与 Tailwind CSS 4 CSS 变量；`src/styles.css` 定义亮/暗两套完整色板、四级表面（`surface-page`、`surface-card`、`surface-block`、`surface-inset`）、统一圆角、系统字体栈与 `tabular-nums` 数字。电池环、电量曲线与 WPM 曲线使用主题变量 `var(--primary)`、`var(--border)`、`var(--surface-block)` 与 `currentColor`，随主题/主色即时更新。
+- 默认外观偏好为 `{ themeMode: 'system', accent: 'blue', pureBlack: false }`；`themeMode` 支持 `system`（响应系统 `prefers-color-scheme` 变化）、`light`、`dark`；主色预设为 `blue`（默认）、`teal`、`orange`、`pink`、`violet` 共 5 个，通过 `[data-accent]` 切换 `--primary`、焦点环、选中态与图表色；`pureBlack` 默认关闭，仅在暗色主题下通过 `[data-pure-black='true'].dark` 将页面背景设为纯黑并保持卡片/块/嵌入层级。
+- 外观偏好由 `src/theme/ThemeProvider.tsx` 管理，写入浏览器 `localStorage` 的 `rk98pro-monitor.ui.v1`；缺失、无法解析或字段非法时回退默认值。保存外观偏好不调用任何 Tauri 命令、不写入键盘；历史与通知偏好仍由 Rust 后端保存，互不影响。
+
+## 组件层（shadcn/ui）
+
+- 项目内可编辑的 shadcn/ui 组件位于 `src/components/ui/`，统一采用 **Radix 底层**（复用 `@radix-ui/react-dialog`，不混用 Base UI）；`components.json` 的 `style` 为 `radix-nova`，CSS 变量样式文件为 `src/styles.css`，`@/*` 映射到 `src/*`（`vite.config.ts`、`vitest.config.ts` 与 `tsconfig.app.json` 同步）。
+- 当前组件清单：`alert`、`badge`、`button`、`card`、`dialog`、`separator`、`sonner`、`switch`、`toggle-group`、`tooltip`；`cn` 工具位于 `src/lib/utils.ts`。
+- Toast 统一使用 Sonner：应用根节点挂载 `components/ui/sonner.tsx` 的 `<Toaster>`（随当前亮暗主题与语义色变量显示成功/错误状态），旧手写 `ToastViewport` 已移除；业务代码继续通过 `store/ui.ts` 的 `pushToast(message, tone)` 触发，内部映射到 `toast.success` / `toast.error` / `toast`。
+- 不再新增或恢复旧自绘 Toast；如需新增控件，优先基于 Radix 添加 shadcn 组件源码到 `components/ui/`，不引入 Recharts、Vaul、Motion 等重量级依赖。
 
 ## 不做
 
@@ -27,21 +60,26 @@ RK98PRO 的只读桌面监控。上位机只显示电量、键盘功能状态和
 
 ## 开发
 
-前端使用 React 19 + Vite + TypeScript strict + Tailwind CSS 4，Rust 侧使用 Tauri 2 + hidapi。
+前端使用 Tauri 2 + React 19 + Vite + TypeScript strict + Tailwind CSS 4 + shadcn/ui（Radix 底层），Rust 侧使用 hidapi。
 
 ```text
 host/
+├── components.json           shadcn/ui 配置（radix-nova、@/* 别名、CSS 变量）
 ├── src/
-│   ├── components/         应用外壳与基础 UI
+│   ├── components/           应用外壳、标题栏、错误提示与基础 UI
+│   │   └── ui/               shadcn/ui 组件源码（见“组件层”）
 │   ├── features/
-│   │   ├── overview/       状态仪表盘
-│   │   ├── battery/        电量历史与显示平滑
-│   │   ├── wpm/            WPM 统计
-│   │   └── notifications/  通知设置
-│   ├── lib/api.ts          唯一 Tauri invoke 入口
-│   ├── lib/queries.ts      TanStack Query
-│   ├── lib/types.ts        状态快照类型与标签
-│   └── store/ui.ts         Toast
+│   │   ├── overview/         状态页（电池环、指标、锁定键、事件）
+│   │   ├── battery/          电量历史与显示平滑
+│   │   ├── wpm/              WPM 统计
+│   │   ├── notifications/    通知设置对话框
+│   │   └── appearance/       外观设置页
+│   ├── theme/                ThemeProvider 与外观偏好持久化
+│   ├── lib/api.ts            唯一 Tauri invoke 入口
+│   ├── lib/queries.ts        TanStack Query
+│   ├── lib/types.ts          状态快照类型与标签
+│   ├── lib/utils.ts          cn 工具
+│   └── store/ui.ts           Toast 封装（内部调用 Sonner）
 └── src-tauri/src/
     ├── device.rs           打开 VIA HID、GET 0x22、读取 0xE0 事件
     ├── status.rs           快照解析与显示归一化

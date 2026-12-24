@@ -4,9 +4,16 @@ import AppShell from './components/AppShell';
 
 const Overview = lazy(() => import('./features/overview/OverviewPage'));
 const Battery = lazy(() => import('./features/battery/BatteryPage'));
+const Appearance = lazy(() => import('./features/appearance/AppearancePage'));
 
 function page(element: ReactNode) {
-  return <Suspense fallback={<div className="text-sm text-slate-400">加载中…</div>}>{element}</Suspense>;
+  return (
+    <Suspense
+      fallback={<div className="px-1 py-6 text-sm text-muted-foreground">加载中…</div>}
+    >
+      {element}
+    </Suspense>
+  );
 }
 
 export const router = createHashRouter([
@@ -16,6 +23,7 @@ export const router = createHashRouter([
     children: [
       { index: true, element: page(<Overview />) },
       { path: 'battery', element: page(<Battery />) },
+      { path: 'appearance', element: page(<Appearance />) },
     ],
   },
 ]);

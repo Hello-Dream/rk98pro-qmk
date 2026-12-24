@@ -1,6 +1,13 @@
 import { Activity, RotateCcw } from 'lucide-react';
-import { Button } from '../../components/ui/button';
-import { Card, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { useResetWpmStats, useWpmStats } from '../../lib/queries';
 import { useUiStore } from '../../store/ui';
 import type { WpmSample } from '../../lib/types';
@@ -40,50 +47,61 @@ export default function WpmCard() {
           <CardTitle>WPM 统计</CardTitle>
           <CardDescription>当前、本次峰值和最近 5 分钟平均</CardDescription>
         </div>
-        <Activity className="h-5 w-5 text-cyan-300" />
+        <CardAction>
+          <Activity className="size-5 text-primary" />
+        </CardAction>
       </CardHeader>
 
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          ['当前', stats?.current ?? 0],
-          ['峰值', stats?.peak ?? 0],
-          ['5 分钟平均', Math.round(stats?.average5m ?? 0)],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl bg-slate-950/40 p-3">
-            <p className="text-xs text-slate-500">{label}</p>
-            <strong className="mt-1 block text-2xl font-semibold text-slate-100">{value}</strong>
-          </div>
-        ))}
-      </div>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          {[
+            ['当前', stats?.current ?? 0],
+            ['峰值', stats?.peak ?? 0],
+            ['5 分钟平均', Math.round(stats?.average5m ?? 0)],
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0 rounded-xl bg-surface-block px-3 py-3">
+              <p className="truncate text-[11px] text-muted-foreground sm:text-xs">{label}</p>
+              <strong className="mt-1 block text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+                {value}
+              </strong>
+            </div>
+          ))}
+        </div>
 
-      <div className="mt-4 h-20 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/40">
-        {points ? (
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full">
-            <line x1="0" y1="50" x2="100" y2="50" stroke="#1e293b" strokeWidth="0.5" />
-            <polyline
-              points={points}
-              fill="none"
-              stroke="#22d3ee"
-              strokeWidth="1.4"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-        ) : (
-          <div className="grid h-full place-items-center text-xs text-slate-500">
-            还没有打字数据
-          </div>
-        )}
-      </div>
+        <div className="h-24 overflow-hidden rounded-xl bg-surface-inset">
+          {points ? (
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="h-full w-full text-primary"
+              aria-label="WPM 曲线"
+            >
+              <line x1="0" y1="50" x2="100" y2="50" stroke="var(--border)" strokeWidth="0.5" />
+              <polyline
+                points={points}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          ) : (
+            <div className="grid h-full place-items-center px-3 text-center text-xs text-muted-foreground">
+              还没有打字数据
+            </div>
+          )}
+        </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <p className="text-xs text-slate-500">
-          窗口聚焦时按 1 秒采样；失焦或托盘时 30 秒，曲线会变稀疏。
-        </p>
-        <Button size="sm" disabled={reset.isPending} onClick={resetStats}>
-          <RotateCcw className="h-3.5 w-3.5" />
-          重置统计
-        </Button>
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            窗口聚焦时按 1 秒采样；失焦或托盘时 30 秒，曲线会变稀疏。
+          </p>
+          <Button size="sm" variant="secondary" disabled={reset.isPending} onClick={resetStats}>
+            <RotateCcw className="size-3.5" />
+            重置统计
+          </Button>
+        </div>
+      </CardContent>
     </Card>
   );
 }

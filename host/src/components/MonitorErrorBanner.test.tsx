@@ -19,8 +19,10 @@ describe('键盘诊断提示', () => {
   it('旧固件提示更新固件', () => {
     mocks.error = { kind: 'unsupported', message: '快照版本 3 不受支持' };
     render(<MonitorErrorBanner />);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.getByText('固件不支持只读状态通道')).toBeInTheDocument();
     expect(screen.getByText(/更新固件/)).toBeInTheDocument();
+    expect(screen.getByText('快照版本 3 不受支持')).toBeInTheDocument();
   });
 
   it('权限失败提示 udev 与重新插拔', () => {
@@ -35,6 +37,21 @@ describe('键盘诊断提示', () => {
     render(<MonitorErrorBanner />);
     expect(screen.getByText('未找到键盘')).toBeInTheDocument();
     expect(screen.getByText(/2\.4G/)).toBeInTheDocument();
+  });
+
+  it('HID 异常提示重新插拔并展示原始错误', () => {
+    mocks.error = { kind: 'hid', message: '设备被其他程序占用' };
+    render(<MonitorErrorBanner />);
+    expect(screen.getByText('HID 访问异常')).toBeInTheDocument();
+    expect(screen.getByText(/重新插拔键盘或接收器/)).toBeInTheDocument();
+    expect(screen.getByText('设备被其他程序占用')).toBeInTheDocument();
+  });
+
+  it('未知错误使用兜底标题与原始消息', () => {
+    mocks.error = { kind: 'other', message: '未知失败' };
+    render(<MonitorErrorBanner />);
+    expect(screen.getByText('键盘连接异常')).toBeInTheDocument();
+    expect(screen.getAllByText('未知失败').length).toBeGreaterThan(0);
   });
 
   it('没有错误时不渲染', () => {

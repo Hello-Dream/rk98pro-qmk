@@ -11,17 +11,18 @@
 
 ## 验证与构建
 
-仓库有 `tests/firmware` 下的主机侧纯 C 测试；host 有 Vitest 前端测试、Playwright e2e 和 Rust 单元测试。提交前按 CI 顺序执行：
+仓库有 `tests/firmware` 下的主机侧纯 C 测试；host 有 Vitest 前端测试、Playwright e2e 和 Rust 单元测试。提交前执行（覆盖 CI 全部校验）：
 
 ```bash
+python3 scripts/check_status_protocol.py
 python3 scripts/check_constraints.py --base origin/main --strict
 python3 scripts/validate_via_json.py
-python3 scripts/check_status_protocol.py
 git diff --check origin/main...HEAD -- '*.c' '*.h'
+! rg -q "set_device_setting|write_block|keymap_write|rgb_write|wireless_switch|wireless_pair|wireless_clear|capture_key|import_config|show_battery" host/src/lib/api.ts
 (cd host && pnpm lint && pnpm typecheck && pnpm test && pnpm build)
 (cd host/src-tauri && cargo fmt -- --check)
 (cd host/src-tauri && cargo clippy --locked --all-targets -- -D warnings)
-cargo test --manifest-path host/src-tauri/Cargo.toml
+cargo test --locked --manifest-path host/src-tauri/Cargo.toml
 cc -std=c11 -Wall -Wextra -Werror \
   -I keyboards/royalkludge/rk98pro_us_triple_mode/hs \
   keyboards/royalkludge/rk98pro_us_triple_mode/hs/battery_policy.c \
@@ -35,8 +36,8 @@ cc -std=c11 -Wall -Wextra -Werror \
 (cd host && pnpm exec playwright install --with-deps chromium && pnpm test:e2e)
 ```
 
-- 发布 tag 还需运行 `python3 scripts/check_release_tag.py --tag "$GITHUB_REF_NAME"`，校验 tag 为 `v<产品版本>` 或 `v<产品版本>-<prerelease>`；`verify` job 在 tag 构建同样运行，`release` 依赖它。
-
+- 发布 tag 还需运行 `python3 scripts/check_release_tag.py --tag "$GITHUB_REF_NAME"`，校验 tag 为 `v<产品版本>` 或 `v<产品版本>-<prerelease>`；`verify` job 在 tag 构建同样运行，`release` 依赖 `verify`/`build`/`desktop`。
+- `hs/battery_policy.c` / `hs/power_policy.c` 是不依赖 QMK 头文件的主机可测纯逻辑，改动时勿引入 QMK 依赖；新增同类测试需在 `.github/workflows/build.yml` 手动加编译步骤（没有测试发现器）。
 - `--base` 必须是本地已存在的提交；本地用 `origin/main`，CI 的 push 事件用 `github.event.before`（手动触发时回退 `origin/main`）。基线过旧会产生误报。
 - 本地编译：先在本仓库根目录把 `keyboards/` 叠加到 QMK 树（注意末尾的 `/.`），再在 QMK 根目录执行：
 
@@ -50,7 +51,7 @@ make royalkludge/rk98pro_us_triple_mode:default:flash
 ```
 
 - 产物为 `royalkludge_rk98pro_us_triple_mode_default.bin`。
-- 每次 push 都会在 `ghcr.io/qmk/qmk_cli` 容器中运行上述校验并编译固件，但不上传固件产物；上位机安装包和 Release 只在推送 `v*` tag 时构建/发布。没有本地 QMK 树时应依赖 Actions 构建。
+- 普通 push 跑 `verify`（协议/VIA/上位机/Rust/策略测试/只读 API 检查）和 `build`（`ghcr.io/qmk/qmk_cli` 容器内跑约束校验并编译固件），不上传产物；只有推送 `v*` tag 才构建 Windows/Linux × x64/ARM64 安装包并发布 Release 附件。没有本地 QMK 树时依赖 Actions 构建。
 - CI 中本仓库检出在 `_keyboard/`，QMK 在根目录；workflow 新增步骤引用本仓库文件时要加 `_keyboard/` 前缀。
 - CI 容器默认 shell 是 dash；workflow 步骤用到 `mapfile` 或进程替换时必须显式 `shell: bash`，否则会因 `mapfile: not found` 失败。
 
@@ -73,10 +74,22 @@ make royalkludge/rk98pro_us_triple_mode:default:flash
 - `hs/rgb.c/h`：持久侧灯模式（当前只保存模式）、灯效选择、RGB 录制集成与 `no_record_fg` 共享标记；持久侧灯逻辑用 `#ifdef RGBLIGHT_ENABLE` 隔离，避免覆盖主键灯效。
 - `hs/wireless.c` + `hs/wireless_glue.h` + `hs/wireless_internal.h`：无线 base glue（`post_init_timer`/`state`/`linker_ok`、`wireless_post_task`）；`wireless_mode.c` 模式检测/扫描，`wireless_blink.c` 闪烁与睡眠节拍，`wireless_keys.c` 长按配对与 `process_record_wls`，`wireless_sleep.c` `lpwr_*` 钩子与 `hs_set_sleep_state`，`wireless_indicator.c` WLS/连接指示灯。
 - `hs/via.c/h`、`hs/store.c/h`、`hs/layers.h`：VIA 分发、设置/录制存储和图层定义。
+- `hs/hs.mk` 列出全部 `hs/*.c`（`rgb_record/rgb_record.mk` 同理）；新增源文件必须同步加入 `SRC +=`。
 - `rgb_record/`：按键 RGB 录制与 `RGBR_PLAY` 预览；共 4 个通道，默认快捷键只使用前 3 个，第 4 个为预留。
 - `rgb_matrix_user.inc`：`HS_*` 自定义灯效实现；实际生效顺序会影响已保存的灯效编号。键位和 `keyboard.json` 使用 `EF_*` 键码，C 实现使用 `HS_*`，不要混用。
 - RGB 控制键位使用新基座的 `UG_*` 键码；旧 `RGB_*` 已迁移为 `UG_*`，改 keymap 时不要写回旧键码。
 - 根目录 `README.md`、`快捷键说明.md` 是用户文档；`keyboards/.../readme.md` 是 QMK 模板，行为文档不要只改后者。
+
+## 上位机（host/）
+
+- `host/` 是严格只读监控：唯一对键盘的请求是 VIA raw HID GET `0x22`，并接收 `0xE0` 状态事件；不改键、不写键盘配置，配置仍由 VIA 完成。协议、心跳、Tauri 命令清单见 `host/README.md`。
+- `host/src/lib/api.ts` 是唯一 Tauri invoke 入口；CI 会 grep 禁止写命令名（见上方验证命令），Rust `command_surface_is_read_only` 测试也锁定命令面。新命令只能读状态或写本机内存/JSON，不能发 HID 写。
+- 前端为 Tauri 2 + React 19 + Vite + TypeScript strict + Tailwind CSS 4 + shadcn/ui（Radix 底层）；组件源码在 `host/src/components/ui/`（`alert`/`badge`/`button`/`card`/`dialog`/`separator`/`sonner`/`switch`/`toggle-group`/`tooltip`），`cn` 在 `host/src/lib/utils.ts`。`host/components.json` 为 `radix-nova`，`@/*` → `host/src/*` 同时配置在 `vite.config.ts`、`vitest.config.ts` 与 `tsconfig.app.json`。
+- 外观偏好（主题模式/主色/纯黑）由 `host/src/theme/ThemeProvider.tsx` 维护并写入 `localStorage` 的 `rk98pro-monitor.ui.v1`；这是纯客户端状态，不新增 Tauri 命令、不写键盘。Toast 统一走 Sonner（`store/ui.ts` 的 `pushToast` 映射到 `toast.success`/`toast.error`/`toast`），不再新增自绘 Toast。
+- 主窗口 `decorations: false`、初始 980×700、最小 420×560；`host/src/components/TitleBar.tsx` 自绘 32px 标题栏并调用 `close()` 复用 Rust 关闭到托盘逻辑。`host/src-tauri/capabilities/default.json` 仅增加标题栏所需窗口权限（拖拽/最小化/最大化切换/关闭/`isMaximized`/置顶），不要扩大权限面。
+- `host/src/components/AppShell.tsx` 提供三档响应式导航（>840px 展开侧栏、601–840px 图标栏、≤600px 底部 Dock）与 `/`、`/battery`、`/appearance` 路由；改断点或路由需同步 `host/README.md`、Playwright 用例，并保持 420×560 无横向溢出。
+- `host/src-tauri/tauri.conf.json` 的 `bundle.shortDescription`/`longDescription` 不得出现配置键盘/电源/侧灯/键位的表述，`check_constraints.py` 会校验只读定位。
+- 状态快照版本当前为 `1`（23 字节），上位机只接受 `1`；固件与上位机需配套升级，不能只升一端。
 
 ## 兼容性红线
 
@@ -92,9 +105,9 @@ make royalkludge/rk98pro_us_triple_mode:default:flash
 
 ## 版本与发布
 
-- 发版时同步产品版本：`keyboard.json` 的 `version`、`config.h` 的 `HS_FIRMWARE_VERSION_*`、`host/package.json`、`host/src-tauri/Cargo.toml`，以及 `CHANGELOG.md`、`README.md` 和 `RELEASE_NOTES.md`；`scripts/check_constraints.py` 会校验这些版本一致。
+- 发版时同步产品版本：`keyboard.json` 的 `version`、`config.h` 的 `HS_FIRMWARE_VERSION_*`、`host/package.json`、`host/src-tauri/Cargo.toml`（`tauri.conf.json` 若含 `version` 也需一致）；`scripts/check_constraints.py` 校验这些位置一致，`CHANGELOG.md`、`README.md`、`host/README.md`、`RELEASE_NOTES.md` 需人工同步。
 - `HS_SETTINGS_VERSION` 和 `HS_STATUS_SNAPSHOT_VERSION` 是兼容性版本，不随产品版本递增；前者只在 EEPROM 布局变化时递增，后者只在状态快照字段或事件格式变化时递增。
-- 状态快照字段、事件格式或协议常量变化时，必须同步更新 `scripts/check_status_protocol.py` 的期望表；CI 会按该脚本校验 C/Rust/TS 三端契约。
+- 状态快照字段、事件格式或协议常量变化时，必须同步更新 C/Rust/TS 三端与 `scripts/check_status_protocol.py` 的期望表；该脚本校验布局、关键赋值、事件与各端字段映射。
 - 发布产物是 `royalkludge_rk98pro_us_triple_mode_default.bin` 和 `rk98pro_us_triple_mode.json`，以及 Windows / Linux 的 x64、ARM64 上位机安装包；推送 `v*` tag 会触发 Release，正文取自 `RELEASE_NOTES.md`。普通 push 只跑校验、测试和固件编译，不生成桌面安装包。
 - Linux deb/rpm 安装包必须包含 `/usr/lib/udev/rules.d/99-rk98pro.rules`；`tauri.conf.json` 的 `bundle.linux.deb.files` / `rpm.files` 负责映射，CI 用 `dpkg-deb -c` 和 `rpm -qpl` 校验。
 - `*.bin`、`*.hex`、`*.uf2`、`*.elf` 已被 `.gitignore` 忽略；根目录同名产物是本地文件，不要提交。

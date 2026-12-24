@@ -17,12 +17,12 @@
         "title": "RK98PRO Monitor",
         "width": 980,
         "height": 700,
-        "minWidth": 760,
+        "minWidth": 420,
         "minHeight": 560,
         "resizable": true,
         "visible": true,
         "center": true,
-        "decorations": true
+        "decorations": false
       }
     ],
     "security": {

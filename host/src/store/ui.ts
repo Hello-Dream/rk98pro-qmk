@@ -1,30 +1,21 @@
 import { create } from 'zustand';
+import { toast } from 'sonner';
 
 export type ToastTone = 'info' | 'success' | 'error';
 
-interface Toast {
-  id: number;
-  message: string;
-  tone: ToastTone;
-}
-
 interface UiState {
-  toasts: Toast[];
   pushToast: (message: string, tone?: ToastTone) => void;
-  removeToast: (id: number) => void;
 }
 
-let nextToast = 1;
-
-export const useUiStore = create<UiState>((set) => ({
-  toasts: [],
+/** Toast 统一走 Sonner；保留旧 pushToast(message, tone) 调用签名。 */
+export const useUiStore = create<UiState>(() => ({
   pushToast: (message, tone = 'info') => {
-    const id = nextToast++;
-    set((state) => ({ toasts: [...state.toasts, { id, message, tone }] }));
-    window.setTimeout(() => {
-      set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }));
-    }, 3600);
+    if (tone === 'error') {
+      toast.error(message);
+    } else if (tone === 'success') {
+      toast.success(message);
+    } else {
+      toast(message);
+    }
   },
-  removeToast: (id) =>
-    set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) })),
 }));

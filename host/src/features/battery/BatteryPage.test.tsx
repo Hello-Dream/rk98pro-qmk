@@ -1,14 +1,23 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BatteryPage from './BatteryPage';
+
+const defaultSamples = [
+  { t: 0, battery: 80, charging: 0, link: 2, mode: 6, online: true },
+  { t: 60, battery: null, charging: 0, link: 255, mode: 255, online: false },
+  { t: 120, battery: 79, charging: 0, link: 2, mode: 6, online: true },
+];
 
 const mocks = vi.hoisted(() => ({
   history: {
-    samples: [
-      { t: 0, battery: 80, charging: 0, link: 2, mode: 6, online: true },
-      { t: 60, battery: null, charging: 0, link: 255, mode: 255, online: false },
-      { t: 120, battery: 79, charging: 0, link: 2, mode: 6, online: true },
-    ],
+    samples: [] as Array<{
+      t: number;
+      battery: number | null;
+      charging: number;
+      link: number;
+      mode: number;
+      online: boolean;
+    }>,
     events: [],
   },
   status: {
@@ -42,16 +51,46 @@ vi.mock('../../lib/queries', () => ({
 }));
 
 describe('电量历史页', () => {
-  it('显示范围切换、统计和离线断线', () => {
+  beforeEach(() => {
+    mocks.history.samples = defaultSamples.map((sample) => ({ ...sample }));
+  });
+
+  it('默认 24 小时并展示统计与离线断线', () => {
     render(<BatteryPage />);
 
     expect(screen.getByText('电量历史')).toBeInTheDocument();
     expect(screen.getAllByText('79%').length).toBeGreaterThan(0);
     expect(screen.getAllByText('2').length).toBeGreaterThan(0);
     expect(document.querySelectorAll('circle').length).toBe(2);
+    expect(screen.getByRole('radio', { name: '24 小时' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByText(/仅保存在本机/)).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: '6 小时' }));
-    fireEvent.click(screen.getByRole('button', { name: '7 天' }));
-    expect(screen.getByRole('button', { name: '7 天' })).toHaveClass('bg-cyan-400/15');
+  it('切换 6 小时与 7 天时更新语义选中态', () => {
+    render(<BatteryPage />);
+
+    const sixHours = screen.getByRole('radio', { name: '6 小时' });
+    const twentyFourHours = screen.getByRole('radio', { name: '24 小时' });
+    const sevenDays = screen.getByRole('radio', { name: '7 天' });
+
+    fireEvent.click(sixHours);
+    expect(sixHours).toHaveAttribute('aria-checked', 'true');
+    expect(twentyFourHours).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(sevenDays);
+    expect(sevenDays).toHaveAttribute('aria-checked', 'true');
+    expect(sevenDays).toHaveAttribute('data-state', 'on');
+  });
+
+  it('没有采样数据时显示空状态', () => {
+    mocks.history.samples = [];
+    render(<BatteryPage />);
+
+    expect(screen.getByText('还没有足够的采样数据')).toBeInTheDocument();
+    expect(document.querySelectorAll('circle')).toHaveLength(0);
+    expect(screen.getAllByText('--').length).toBeGreaterThanOrEqual(3);
   });
 });
